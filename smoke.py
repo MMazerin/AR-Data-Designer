@@ -77,6 +77,56 @@ try:
         raise AssertionError
     assert chart.get_editor_property("extrusion") == 48
     u.log("MMAR_PRESET_OK")
+    # Animation déterministe / Deterministic animation
+    phase = type(chart.get_editor_property("scrub_phase"))
+    def timing(key, duration, delay, stagger, order, ease):
+        key += "_motion"
+        spec = chart.get_editor_property(key)
+        for k, v in (("duration",duration),("delay",delay),("stagger",stagger)):
+            spec.set_editor_property(k, v)
+        for k, v in (("order",order),("ease",ease)):
+            spec.set_editor_property(k, getattr(type(spec.get_editor_property(k)),v))
+        chart.set_editor_property(key, spec)
+    timing("entry", 1, 0.1, 0.2, "FORWARD", "LINEAR")
+    timing("exit", 0.5, 0, 0.1, "REVERSE", "SMOOTH")
+    timing("update", 1, 0, 0.25, "CENTER", "SINE")
+    chart.set_editor_property("style", style.BARS)
+    chart.set_editor_property("preview_values", [36,72,48,20])
+    chart.preview()
+    def heights():
+        bars = [c for c in parts if c.is_visible()]
+        bars.sort(key=lambda c:-c.get_editor_property("relative_location").y)
+        return [round(c.get_editor_property("relative_scale3d").z*100, 2) for c in bars]
+    assert abs(chart.motion_length(phase.ENTRY)-1.7)<0.001
+    assert abs(chart.motion_length(phase.UPDATE)-1.25)<0.001
+    assert abs(chart.motion_length(phase.EXIT)-0.8)<0.001
+    chart.preview_at(phase.ENTRY, 0.05)
+    assert not heights()
+    chart.preview_at(phase.ENTRY, 0.6)
+    assert heights()==[90,31.5,15.25],heights()
+    chart.preview_at(phase.UPDATE, 0.5)
+    assert abs(heights()[1]-142.5)<0.01,heights()
+    chart.preview_at(phase.EXIT, 0.25)
+    assert abs(heights()[-1]-35)<0.01,heights()
+    chart.preview_at(phase.CYCLE, chart.motion_length(phase.CYCLE))
+    assert not heights()
+    chart.play_entry()
+    chart.pause_preview()
+    chart.pause_preview()
+    chart.play_update()
+    chart.play_exit()
+    chart.play_cycle()
+    chart.stop_preview()
+    assert heights()==[180,105,152.5,70],heights()
+    timing("entry", 0, 0, 0, "EDGES", "IN_OUT")
+    chart.preview_at(phase.ENTRY,0)
+    assert len(heights())==4
+    chart.set_editor_property("style",style.RING)
+    chart.preview()
+    chart.preview_at(phase.EXIT,0.8)
+    chart.stop_preview()
+    assert mesh.get_num_sections()==4
+    u.log("MMAR_MOTION_OK")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "chart.tsv"
         chart.set_editor_property("file_name", str(path))

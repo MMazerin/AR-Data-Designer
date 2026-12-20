@@ -33,6 +33,60 @@ enum class EMMAnchor : uint8
     End UMETA(DisplayName="Extrémité / Tip")
 };
 
+UENUM(BlueprintType)
+enum class EMMEase : uint8
+{
+    Linear UMETA(DisplayName="Linéaire / Linear"),
+    Smooth UMETA(DisplayName="Progressive / Smooth"),
+    In UMETA(DisplayName="Accélération / Ease in"),
+    Out UMETA(DisplayName="Décélération / Ease out"),
+    InOut UMETA(DisplayName="Accélération et freinage / Ease in-out"),
+    Sine UMETA(DisplayName="Sinusoïdale / Sine"),
+    Custom UMETA(DisplayName="Courbe personnalisée / Custom curve")
+};
+
+UENUM(BlueprintType)
+enum class EMMOrder : uint8
+{
+    Forward UMETA(DisplayName="Dans l’ordre / Forward"),
+    Reverse UMETA(DisplayName="Ordre inverse / Reverse"),
+    Center UMETA(DisplayName="Depuis le centre / Center out"),
+    Edges UMETA(DisplayName="Depuis les bords / Edges in")
+};
+
+UENUM(BlueprintType)
+enum class EMMPhase : uint8
+{
+    Entry UMETA(DisplayName="Entrée / Entry"),
+    Update UMETA(DisplayName="Mise à jour / Update"),
+    Exit UMETA(DisplayName="Sortie / Exit"),
+    Cycle UMETA(DisplayName="Cycle complet / Full cycle")
+};
+
+USTRUCT(BlueprintType)
+struct MMARDATA_API FMMTiming
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Durée par élément / Duration per item (s)", ClampMin="0"))
+    float Duration = 0.25f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Attente initiale / Start delay (s)", ClampMin="0"))
+    float Delay = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Décalage / Stagger (s)", ClampMin="0"))
+    float Stagger = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Ordre / Order"))
+    EMMOrder Order = EMMOrder::Forward;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Accélération / Easing"))
+    EMMEase Ease = EMMEase::Linear;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Exposant / Exponent", ClampMin="1", ClampMax="8"))
+    float Exponent = 3;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Courbe normalisée / Normalized curve"))
+    class UCurveFloat* Curve = nullptr;
+
+    float Length(int32 Count) const;
+    float Sample(float Time, int32 Index, int32 Count) const;
+};
+
 UCLASS()
 class MMARDATA_API AMMChart : public AActor
 {
@@ -75,7 +129,7 @@ public:
     bool bDemo = false;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Transient, Category="mm|Data", meta=(DisplayName="État / Status"))
     FString Status;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Animation", meta=(DisplayName="Vitesse / Speed", ClampMin="0.1"))
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Animation", meta=(DisplayName="Vitesse globale / Global speed (4 = 1×)", ClampMin="0.1"))
     float Speed = 4;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Animation", meta=(DisplayName="Visible au départ / Start visible"))
     bool bStartVisible = true;
@@ -158,10 +212,65 @@ public:
     UFUNCTION(BlueprintCallable, Category="mm", meta=(DisplayName="Appliquer le style / Apply style"))
     void ApplyStyle();
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Animation", meta=(DisplayName="Entrée / Entry"))
+    FMMTiming EntryMotion;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Animation", meta=(DisplayName="Mise à jour / Update"))
+    FMMTiming UpdateMotion;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Animation", meta=(DisplayName="Sortie / Exit"))
+    FMMTiming ExitMotion;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Animation", meta=(DisplayName="Compteur animé / Animate numbers"))
+    bool bCountValues = true;
+
+    UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Boucle / Loop"))
+    bool bLoopPreview = false;
+    UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Temps de lecture du graphique / Hold (s)", ClampMin="0"))
+    float PreviewHold = 1;
+    UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Ralenti / Playback rate", ClampMin="0.05", ClampMax="4"))
+    float PreviewRate = 1;
+    UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Valeurs de départ / Preview start values"))
+    TArray<float> PreviewValues;
+    UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Phase à examiner / Scrub phase"))
+    EMMPhase ScrubPhase = EMMPhase::Cycle;
+    UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Position manuelle / Manual scrub"))
+    bool bScrub = false;
+    UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Position (%) / Position (%)", ClampMin="0", ClampMax="100"))
+    float ScrubPercent = 0;
+    UFUNCTION(CallInEditor, BlueprintCallable, Category="mm|Aperçu / Preview", meta=(DisplayName="Entrée / Entry"))
+    void PlayEntry();
+    UFUNCTION(CallInEditor, BlueprintCallable, Category="mm|Aperçu / Preview", meta=(DisplayName="Mise à jour / Update"))
+    void PlayUpdate();
+    UFUNCTION(CallInEditor, BlueprintCallable, Category="mm|Aperçu / Preview", meta=(DisplayName="Sortie / Exit"))
+    void PlayExit();
+    UFUNCTION(CallInEditor, BlueprintCallable, Category="mm|Aperçu / Preview", meta=(DisplayName="Cycle complet / Full cycle"))
+    void PlayCycle();
+    UFUNCTION(CallInEditor, BlueprintCallable, Category="mm|Aperçu / Preview", meta=(DisplayName="Pause ou reprise / Pause or resume"))
+    void PausePreview();
+    UFUNCTION(CallInEditor, BlueprintCallable, Category="mm|Aperçu / Preview", meta=(DisplayName="Arrêter et restaurer / Stop and restore"))
+    void StopPreview();
+    UFUNCTION(BlueprintCallable, Category="mm|Animation", meta=(DisplayName="Examiner un instant / Sample preview"))
+    void PreviewAt(EMMPhase Phase, float Seconds);
+    UFUNCTION(BlueprintPure, Category="mm|Animation", meta=(DisplayName="Durée totale / Total duration"))
+    float MotionLength(EMMPhase Phase) const;
 private:
+#if WITH_EDITOR
+    bool TickPreview(float DeltaSeconds);
+    bool bTickerRegistered=false;
+#endif
+    void StartPreview(EMMPhase Phase);
+    void SamplePreview(EMMPhase Phase, float Seconds);
+    void RestorePose();
+    void StartReveal(bool bShow);
+    void Advance(float DeltaSeconds);
+    float Rate() const;
+    TArray<float> Visibility, InitialVisibility, Levels, StartLevels, TargetLevels;
+    TArray<FString> RowNames, TargetLabels;
+    float RevealTime=0, UpdateTime=0, PreviewTime=0;
+    EMMPhase PlayingPhase=EMMPhase::Cycle;
+    bool bPreviewPlaying=false, bPreviewPaused=false, bRevealing=false, bUpdating=false;
+
     bool SetRows(const TArray<FString>& Rows);
     virtual void BeginPlay() override;
-    void Draw(float Alpha);
+    void Draw();
     void Slice(int32 Index, float Start, float End);
     UPROPERTY()
     UStaticMesh* Cube;
@@ -182,6 +291,6 @@ private:
     TArray<float> Values, From, Current;
     EMMStyle ActiveStyle = EMMStyle::Bars;
     TArray<FString> Last;
-    float Countdown = 0, Progress = 1, Reveal = 1;
+    float Countdown = 0;
     bool bOn = true, bForce = true;
 };
