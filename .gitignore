@@ -7,3 +7,8 @@ Packages/
 clean5.*.json
 clean5.*.uba
 isolate.ps1
+alt.ps1
+manual.ps1
+alt5.1.json
+package.py
+link.ps1
