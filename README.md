@@ -27,3 +27,9 @@ Source plugin targeting UE 5.0 through 5.9, Win64 UnrealEditor. One MMChart acto
 Replace demo.csv with UTF-8 CSV (label,value or label;value), a saved .xlsx workbook (sheet1.xml, headers then columns A and B, cached formula results), a JSON file or an unauthenticated JSON GET URL. Example JSON [{"label":"Paris","value":72}]. Use trusted sources, short names and numbers rounded to two decimals. Errors retain the previous data without an on-screen warning. Test with python test_feed.py.
 
 Play mode preview only. No AR camera tracking, compositing or custom panel. Connector tests do not validate rendering or a packaged game.
+
+## Archives Win64 / Win64 archives
+
+**FR** — Décompresser le ZIP correspondant à la version du moteur dans Plugins du projet fermé. Le chemin doit être Plugins/MMARData/MMARData.uplugin. Ouvrir le projet et activer le plugin. Lancer feed.py depuis Plugins/MMARData. Les archives ciblent l’éditeur Epic Win64. Les versions 5.3 à 5.6 nécessitent ici une compilation isolée des plugins tiers. Le script build.ps1 suppose une installation standard sans conflits. Pour les anciens moteurs, Compat.h fournit la macro MSVC manquante pendant la compilation.
+
+**EN** — Extract the matching engine ZIP into the closed project’s Plugins folder. Check for Plugins/MMARData/MMARData.uplugin. Open the project and enable the plugin. Run feed.py from Plugins/MMARData. Archives target the Epic Win64 editor. Versions 5.3 through 5.6 require builds isolated from third-party plugins on this workstation. The build.ps1 script assumes a standard installation without conflicts. For older engines Compat.h supplies the missing MSVC macro during compilation.

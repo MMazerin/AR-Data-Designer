@@ -3,3 +3,7 @@ Intermediate/
 Binaries/
 __pycache__/
 *.tsv
+Packages/
+clean5.*.json
+clean5.*.uba
+isolate.ps1
