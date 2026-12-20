@@ -87,11 +87,98 @@ struct MMARDATA_API FMMTiming
     float Sample(float Time, int32 Index, int32 Count) const;
 };
 
+UENUM(BlueprintType)
+enum class EMMEffect : uint8
+{
+    Cut UMETA(DisplayName="Coupe / Cut"),
+    Move UMETA(DisplayName="Translation / Translate"),
+    Turn UMETA(DisplayName="Rotation / Rotate"),
+    Scale UMETA(DisplayName="Échelle / Scale"),
+    Fade UMETA(DisplayName="Fondu / Fade"),
+    Mix UMETA(DisplayName="Combinaison / Combine")
+};
+
+USTRUCT(BlueprintType)
+struct MMARDATA_API FMMEffectSettings
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Effet / Effect"))
+    EMMEffect Effect = EMMEffect::Cut;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Translation locale / Local translation (cm)"))
+    FVector Translation = FVector(0,0,-30);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Rotation / Rotation (°)"))
+    FRotator Rotation = FRotator(0,0,45);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Échelle relative / Relative scale"))
+    FVector Scale = FVector(0.1);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Opacité minimale / Minimum opacity", ClampMin="0", ClampMax="1"))
+    float Opacity = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Temps indépendants / Override timing"))
+    bool bOverrideTiming = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Temps de piste / Track timing", EditCondition="bOverrideTiming"))
+    FMMTiming Timing;
+
+    bool Fades() const { return Effect==EMMEffect::Fade || Effect==EMMEffect::Mix; }
+};
+
+USTRUCT(BlueprintType)
+struct MMARDATA_API FMMTrack
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Entrée / Entry"))
+    FMMEffectSettings Entry;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Mise à jour / Update"))
+    FMMEffectSettings Update;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Sortie / Exit"))
+    FMMEffectSettings Exit;
+
+    bool Fades() const { return Entry.Fades() || Update.Fades() || Exit.Fades(); }
+};
+
+// X and Y are complementary entry/exit contributions. Z drives the update pulse.
+struct FMMTrackState
+{
+    FVector Weights=FVector::ZeroVector;
+    FVector Origin=FVector::ZeroVector;
+    float Shown() const { return FMath::Clamp(float(1-Weights.X-Weights.Y),0.f,1.f); }
+};
+
+struct FMMPose
+{
+    FVector Offset=FVector::ZeroVector;
+    FVector Scale=FVector::OneVector;
+    FRotator Rotation=FRotator::ZeroRotator;
+    float Alpha=1;
+    void Apply(USceneComponent* Part) const;
+};
+
+USTRUCT(BlueprintType)
+struct MMARDATA_API FMMTypeStyle
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Police / Font"))
+    class UFont* Typeface = nullptr;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Profondeur (cm) / Depth (cm)",ClampMin="0"))
+    float Depth = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm", meta=(DisplayName="Biseau (cm) / Bevel (cm)",ClampMin="0"))
+    float Bevel = 0;
+};
+
 UCLASS()
 class MMARDATA_API AMMChart : public AActor
 {
     GENERATED_BODY()
 public:
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Typographie / Typography", meta=(DisplayName="Police commune / Shared font"))
+    class UFont* SharedFont = nullptr;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Typographie / Typography", meta=(DisplayName="Titre / Title"))
+    FMMTypeStyle TitleType;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Typographie / Typography", meta=(DisplayName="Libellés / Labels"))
+    FMMTypeStyle LabelType;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Typographie / Typography", meta=(DisplayName="Valeurs / Values"))
+    FMMTypeStyle ValueType;
     AMMChart();
     virtual void Tick(float DeltaSeconds) override;
     virtual void OnConstruction(const FTransform& Transform) override;
@@ -221,6 +308,27 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Animation", meta=(DisplayName="Compteur animé / Animate numbers"))
     bool bCountValues = true;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Pistes indépendantes / Independent tracks"))
+    bool bIndependentTracks = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Objets 3D / 3D objects", EditCondition="bIndependentTracks"))
+    FMMTrack BodyTrack;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Libellés / Labels", EditCondition="bIndependentTracks"))
+    FMMTrack NameTrack;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Valeurs / Values", EditCondition="bIndependentTracks"))
+    FMMTrack NumberTrack;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Titre / Title", EditCondition="bIndependentTracks"))
+    FMMTrack TitleTrack;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Décalage des valeurs / Value offset", EditCondition="bIndependentTracks"))
+    FVector NumberOffset = FVector::ZeroVector;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Corps des valeurs / Value size (0 auto)", ClampMin="0", EditCondition="bIndependentTracks"))
+    float NumberSize = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Couleur des valeurs / Value color", EditCondition="bIndependentTracks"))
+    FColor NumberColor = FColor::White;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Fondu avec la matière personnalisée / Fade with custom material", EditCondition="bIndependentTracks"))
+    bool bCustomOpacity = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="mm|Pistes / Tracks", meta=(DisplayName="Paramètre d’opacité / Opacity parameter", EditCondition="bCustomOpacity"))
+    FName OpacityParameter = TEXT("Opacity");
+
     UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Boucle / Loop"))
     bool bLoopPreview = false;
     UPROPERTY(EditAnywhere, Category="mm|Aperçu / Preview", meta=(DisplayName="Temps de lecture du graphique / Hold (s)", ClampMin="0"))
@@ -252,10 +360,28 @@ public:
     UFUNCTION(BlueprintPure, Category="mm|Animation", meta=(DisplayName="Durée totale / Total duration"))
     float MotionLength(EMMPhase Phase) const;
 private:
+    void SyncType(int32 Slot, class UTextRenderComponent* Flat, const FMMTypeStyle& Style, bool bFade);
+    UPROPERTY(Transient)
+    TArray<class UText3DComponent*> Glyphs;
+    UPROPERTY(Transient)
+    TArray<class UMaterialInstanceDynamic*> GlyphMaterials;
 #if WITH_EDITOR
     bool TickPreview(float DeltaSeconds);
     bool bTickerRegistered=false;
 #endif
+    const FMMTiming& TimingFor(const FMMTrack& Track, EMMPhase Phase) const;
+    void SampleTracks(int32 I, EMMPhase Phase, float Time, bool bPreview);
+    FMMPose PoseFor(int32 Layer, int32 I) const;
+    void DrawTracks(int32 I, const FMMPose& BodyPose);
+    TArray<FMMTrackState> Layers[4];
+    TArray<float> Counter, CounterStart;
+    TArray<FString> RawNumbers;
+    UPROPERTY(Transient)
+    TArray<class UTextRenderComponent*> Numbers;
+    UPROPERTY()
+    UMaterialInterface* FadeText;
+    UPROPERTY()
+    UMaterialInterface* FadeBody;
     void StartPreview(EMMPhase Phase);
     void SamplePreview(EMMPhase Phase, float Seconds);
     void RestorePose();
@@ -271,7 +397,7 @@ private:
     bool SetRows(const TArray<FString>& Rows);
     virtual void BeginPlay() override;
     void Draw();
-    void Slice(int32 Index, float Start, float End);
+    void Slice(int32 Index, float Start, float End, const FMMPose& Pose);
     UPROPERTY()
     UStaticMesh* Cube;
     UPROPERTY()

@@ -127,6 +127,84 @@ try:
     chart.stop_preview()
     assert mesh.get_num_sections()==4
     u.log("MMAR_MOTION_OK")
+    # Pistes distinctes / Independent tracks
+    chart.set_editor_property("independent_tracks", True)
+    chart.set_editor_property("style", style.BARS)
+    chart.set_editor_property("count_values", True)
+    def fx(layer, stage, kind, delay=0, duration=1, **options):
+        key = layer + "_track"
+        track = chart.get_editor_property(key)
+        effect = track.get_editor_property(stage)
+        effect.set_editor_property("effect", getattr(type(effect.get_editor_property("effect")),kind))
+        effect.set_editor_property("override_timing", True)
+        spec = effect.get_editor_property("timing")
+        spec.set_editor_property("duration",duration)
+        spec.set_editor_property("delay",delay)
+        effect.set_editor_property("timing",spec)
+        for k,v in options.items():
+            effect.set_editor_property(k,v)
+        track.set_editor_property(stage,effect)
+        chart.set_editor_property(key,track)
+    fx("title","entry","FADE")
+    fx("name","entry","MOVE",translation=u.Vector(0,40,0))
+    fx("number","entry","SCALE",delay=0.25,scale=u.Vector(0,0,0))
+    fx("body","entry","TURN",rotation=u.Rotator(0,0,60))
+    fx("number","update","SCALE",scale=u.Vector(1.5,1.5,1.5))
+    fx("body","update","CUT",delay=0.75)
+    fx("body","exit","FADE")
+    fx("name","exit","MIX",delay=0.6)
+    chart.preview()
+    texts = chart.get_components_by_class(u.TextRenderComponent)
+    assert len(texts)==9, len(texts)
+    title = next(c for c in texts if str(c.get_editor_property("text"))=="STUDIO")
+    name = next(c for c in texts if str(c.get_editor_property("text"))=="Paris")
+    number = next(c for c in texts if str(c.get_editor_property("text"))=="72")
+    start = name.get_editor_property("relative_location").y
+    assert abs(chart.motion_length(phase.ENTRY)-1.25)<0.001
+    chart.preview_at(phase.ENTRY,0.5)
+    assert abs(title.get_editor_property("text_render_color").a-128)<=1
+    assert abs(name.get_editor_property("relative_location").y-start-20)<0.01
+    assert abs(number.get_editor_property("relative_scale3d").x-0.25)<0.01
+    first = max((p for p in parts if p.is_visible()), key=lambda p:p.get_editor_property("relative_location").y)
+    assert abs(first.get_editor_property("relative_rotation").yaw-30)<0.1
+    chart.preview_at(phase.UPDATE,0.5)
+    assert abs(number.get_editor_property("relative_scale3d").x-1.5)<0.01
+    assert abs(float(str(number.get_editor_property("text")))-54)<0.01
+    assert heights()[0]==90, heights()
+    chart.preview_at(phase.EXIT,0.5)
+    assert abs(first.get_material(0).get_vector_parameter_value("Color").a-0.5)<0.01
+    chart.preview_at(phase.EXIT,1.1)
+    assert not first.is_visible() and name.is_visible()
+    for key in ("LINE","HORIZONTAL","RING","PIE"):
+        chart.set_editor_property("style",getattr(style,key))
+        chart.preview()
+        chart.preview_at(phase.ENTRY,0.5)
+        chart.preview_at(phase.EXIT,0.5)
+        chart.stop_preview()
+    chart.set_editor_property("shared_font", u.load_asset("/Engine/EngineFonts/Roboto"))
+    for key, depth in (("title_type",4),("label_type",1),("value_type",2)):
+        spec = chart.get_editor_property(key)
+        spec.set_editor_property("depth",depth)
+        spec.set_editor_property("bevel",0.15)
+        chart.set_editor_property(key,spec)
+    chart.preview()
+    meshes = chart.get_components_by_class(u.load_class(None,"/Script/Text3D.Text3DComponent"))
+    assert len(meshes)==9, len(meshes)
+    assert all(abs(abs(m.get_editor_property("relative_rotation").yaw)-180)<0.01 for m in meshes)
+    assert not any(c.is_visible() for c in texts)
+    chart.preview_at(phase.ENTRY,0.5)
+    assert any(c.is_visible() for c in meshes)
+    chart.stop_preview()
+    chart.set_editor_property("shared_font",None)
+    for key in ("title_type","label_type","value_type"):
+        spec = chart.get_editor_property(key)
+        spec.set_editor_property("depth",0)
+        chart.set_editor_property(key,spec)
+    u.log("MMAR_TYPE_OK")
+    chart.set_editor_property("independent_tracks", False)
+    chart.preview()
+    assert sum(c.is_visible() for c in texts)==5
+    u.log("MMAR_TRACKS_OK")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "chart.tsv"
         chart.set_editor_property("file_name", str(path))

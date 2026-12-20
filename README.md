@@ -1,8 +1,8 @@
-# mm. AR Data Designer · 0.4.0 alpha
+# mm. AR Data Designer · 0.5.0 alpha
 
-[Français](#français) · [English](#english) · [ZIP Win64](https://github.com/MMazerin/AR-Data-Designer/releases/tag/v0.4.0-alpha)
+[Français](#français) · [English](#english) · [ZIP Win64](https://github.com/MMazerin/AR-Data-Designer/releases/tag/v0.5.0-alpha)
 
-![Cycle dans Unreal / Unreal preview cycle](Motion.gif)
+![Cycle dans Unreal / Unreal preview cycle](Tracks.gif)
 
 | Colonnes · Columns | Classement · Horizontal bars |
 | --- | --- |
@@ -10,7 +10,7 @@
 | **Courbe · Line** | **Anneau · Ring** |
 | ![Courbe / Line](STYLE_LINE.png) | ![Anneau / Ring](STYLE_RING.png) |
 
-[Camembert · Pie](STYLE_PIE.png) · Unreal Engine 5.6 · 960 × 540
+[Typographie en relief · Extruded text](Typography.png) · [Camembert · Pie](STYLE_PIE.png) · Unreal Engine 5.6 · 960 × 540
 
 ## Français
 
@@ -19,9 +19,28 @@ Créez un graphique 3D dans Unreal Editor et faites évoluer ses valeurs depuis 
 ### Première scène
 
 1. Fermez le projet. Décompressez l’archive de votre version UE dans son dossier Plugins. Vérifiez le chemin Plugins/MMARData/MMARData.uplugin. Pour une mise à niveau, conservez vos données et remplacez le dossier complet de l’ancienne version.
-2. Activez **mm. AR Data Designer** et **Procedural Mesh Component**. Redémarrez. Placez **MMChart** dans un niveau éclairé. Placez la caméra du côté +X, orientée vers −X. Dans Détails, cochez **Démonstration** puis **Aperçu**.
+2. Activez **mm. AR Data Designer**, **Text 3D** et **Procedural Mesh Component**. Redémarrez. Placez **MMChart** dans un niveau éclairé. Placez la caméra du côté +X, orientée vers −X. Dans Détails, cochez **Démonstration** puis **Aperçu**.
 3. Choisissez colonnes, classement horizontal, courbe, camembert ou anneau. Le bouton Cylindres modifie la forme des colonnes et barres. Ajustez titre, unité, corps, palette, hauteur et espacement en fonction du cadre. Une matière personnalisée remplace la palette. Laissez de la place à droite pour la légende circulaire.
 4. Décochez Démonstration. Fournissez le fichier Saved/chart.tsv par une des deux méthodes ci-dessous. Cliquez sur Aperçu pour relire dans l’éditeur. Lancez Play pour les mises à jour automatiques. Fichier accepte un chemin absolu ou relatif au dossier Saved. Utilisez un fichier par série.
+
+### Choisir une police et extruder les lettres
+
+Dans **Détails → mm → Typographie**, choisissez un asset **Font** dans **Police commune**. Pour une exception, ouvrez **Titre**, **Libellés** ou **Valeurs** et choisissez une autre police. Effacez ce choix pour hériter de la police commune. Activez les pistes indépendantes pour séparer des libellés et des chiffres affichés ensemble.
+
+- Pour du relief, importez un TTF ou OTF dans le navigateur de contenu et créez un asset Font en mode Runtime. Sélectionnez la police, puis essayez **Profondeur** 3 cm et **Biseau** 0,2 cm. La profondeur est exprimée avant la mise à l’échelle animée. Le biseau est limité à la moitié de la profondeur.
+- Une police Runtime utilise Text 3D même à profondeur nulle. Sans police Runtime, une profondeur positive utilise la police par défaut de Text 3D. Les polices Offline sont destinées au texte plat. Les lettres 3D utilisent leur propre matière teintée. Pour les compteurs rapides, testez la charge de reconstruction des chiffres ou conservez des valeurs plates sans police Runtime.
+
+**Contrôle visuel** — Dans un projet temporaire vide avec Python activé sous UE 5.6, lancez capture_type.py depuis l’éditeur pour mesurer les neuf positions et exporter Typography.png. Le script ferme l’éditeur de test uniquement en mode RenderOffscreen. Pour le cycle animé, capture_tracks.py exporte 110 images et encode_tracks.cjs les assemble avec Node.js et sharp. Les deux matières sources sont fournies dans Content. Le script make_materials.py sert à les recréer dans un plugin vide sous UE 5.0.
+
+### Animer séparément les objets et les textes
+
+Sur **MMChart → Détails → mm → Pistes**, cochez **Pistes indépendantes**. Ce mode est désactivé par défaut pour conserver le mouvement des scènes existantes. Les quatre pistes **Objets 3D**, **Libellés**, **Valeurs** et **Titre** ont chacune trois phases. Le corps, la couleur et le décalage des valeurs se règlent aussi séparément.
+
+1. Dépliez **Entrée**, **Mise à jour** ou **Sortie** et choisissez **Coupe**, **Translation** locale en cm, **Rotation** en degrés, **Échelle** relative XYZ, **Fondu** ou **Combinaison**. Pour neutraliser un axe en combinaison, utilisez 0 pour le déplacement et la rotation, 1 pour l’échelle. Une opacité minimale de 1 supprime la variation d’opacité.
+2. Chaque phase hérite des réglages communs. Cochez **Temps indépendants** pour modifier délai, durée, décalage, ordre et courbe sur cette piste. À la mise à jour, l’effet atteint son maximum à mi-progression puis revient au repos pendant que les données prennent leur nouvelle valeur.
+3. Essayez une entrée du titre en fondu sur 0,44 s, des colonnes en combinaison sur 0,72 s avec 0,12 s de décalage, des libellés en translation et des valeurs en échelle après 0,40 s. Lancez **Cycle complet**. [Voir aussi le mouvement classique](Motion.gif).
+
+**Matières** — Fondu et Combinaison utilisent une matière translucide Unreal pendant toute la piste, y compris au repos. Elle remplace la matière de texte ou les matières de surface et de trait concernées. Pour conserver votre shader 3D, cochez **Fondu avec la matière personnalisée** et indiquez son paramètre scalaire d’opacité (Opacity par défaut). Le shader doit gérer la transparence. Une matière opaque ne peut pas produire ce fondu.
 
 ### Prévisualiser les animations dans Unreal
 
@@ -95,9 +114,28 @@ Create a 3D chart in Unreal Editor and update its values from a spreadsheet, fil
 ### First scene
 
 1. Close the project. Extract the archive matching your UE version into its Plugins folder. Check for Plugins/MMARData/MMARData.uplugin. When upgrading, preserve your data and replace the entire previous plugin folder.
-2. Enable **mm. AR Data Designer** and **Procedural Mesh Component**. Restart. Place **MMChart** in a lit level. Position the camera on the +X side facing −X. In Details enable **Demo** and click **Preview**.
+2. Enable **mm. AR Data Designer**, **Text 3D** and **Procedural Mesh Component**. Restart. Place **MMChart** in a lit level. Position the camera on the +X side facing −X. In Details enable **Demo** and click **Preview**.
 3. Select columns, horizontal bars, line, pie or ring. Cylinders changes the shape of columns and bars. Adjust title, unit, text size, palette, height and spacing to fit the frame. A custom material overrides the palette. Leave room on the right for the circular chart legend.
 4. Disable Demo. Supply Saved/chart.tsv using one of the two methods below. Click Preview to reload in the editor. Start Play for automatic updates. File accepts an absolute path or a path relative to Saved. Use one file per series.
+
+### Choose a font and extrude letters
+
+In **Details → mm → Typography**, pick a **Font** asset under **Shared font**. To override it, expand **Title**, **Labels** or **Values** and pick another font. Clear the override to inherit the shared font. Enable independent tracks to separate labels and numbers shown together.
+
+- For relief, import a TTF or OTF in the Content Browser and create a Runtime Font asset. Choose it and try **Depth** 3 cm and **Bevel** 0.2 cm. Depth is measured before animated scaling. Bevel is limited to half the depth.
+- A Runtime font uses Text 3D even at zero depth. Without a Runtime font, positive depth uses the Text 3D default font. Offline fonts are for flat text. 3D letters have their own tinted material. For fast counters, benchmark digit mesh rebuilds or keep flat values without a Runtime font.
+
+**Visual checks** — In an empty temporary project with Python enabled in UE 5.6, run capture_type.py from the editor to measure nine positions and export Typography.png. The script closes the test editor only in RenderOffscreen mode. For the animated cycle, capture_tracks.py exports 110 frames and encode_tracks.cjs assembles them using Node.js and sharp. Both source materials are included in Content. Use make_materials.py to recreate them in an empty plugin in UE 5.0.
+
+### Animate objects and text separately
+
+On **MMChart → Details → mm → Tracks**, enable **Independent tracks**. This mode is off by default to preserve motion in existing scenes. **3D objects**, **Labels**, **Values** and **Title** each have three phases. Value size, color and offset are also independent.
+
+1. Expand **Entry**, **Update** or **Exit** and choose **Cut**, local **Translate** in cm, **Rotate** in degrees, relative XYZ **Scale**, **Fade** or **Combine**. To keep an axis unchanged in Combine, use 0 for translation and rotation, 1 for scale. Minimum opacity of 1 disables opacity changes.
+2. Each phase inherits shared settings. Enable **Override timing** to change delay, duration, stagger, order and easing on that track. During updates, the effect peaks halfway through the eased progression and returns to rest as the data reaches its new value.
+3. Try a 0.44 s title fade, a 0.72 s combined column entrance staggered by 0.12 s, sliding labels and scaling values after 0.40 s. Play the full cycle. [See the classic motion too](Motion.gif).
+
+**Materials** — Fade and Combine use an Unreal translucent material throughout the track, including at rest. It replaces the affected text material or surface and stroke materials. To keep your 3D shader, enable **Fade with custom material** and specify its opacity scalar parameter (Opacity by default). The shader must support transparency. An opaque material cannot fade this way.
 
 ### Preview animations in Unreal
 
