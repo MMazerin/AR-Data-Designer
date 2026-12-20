@@ -1,14 +1,14 @@
-# mm. AR Data Designer · 0.2.0 alpha
+# mm. AR Data Designer · 0.3.0 alpha
 
-[Français](#français) · [English](#english) · [ZIP Win64](https://github.com/MMazerin/AR-Data-Designer/releases/tag/v0.2.0-alpha)
+[Français](#français) · [English](#english) · [ZIP Win64](https://github.com/MMazerin/AR-Data-Designer/releases/tag/v0.3.0-alpha)
 
 | Colonnes · Columns | Classement · Horizontal bars |
 | --- | --- |
-| ![Colonnes / Columns](BARS.png) | ![Classement / Horizontal bars](HORIZONTAL.png) |
+| ![Colonnes / Columns](STYLE_BARS.png) | ![Classement / Horizontal bars](STYLE_HORIZONTAL.png) |
 | **Courbe · Line** | **Anneau · Ring** |
-| ![Courbe / Line](LINE.png) | ![Anneau / Ring](RING.png) |
+| ![Courbe / Line](STYLE_LINE.png) | ![Anneau / Ring](STYLE_RING.png) |
 
-[Camembert · Pie](PIE.png) · Unreal Engine 5.6 · 960 × 540
+[Camembert · Pie](STYLE_PIE.png) · Unreal Engine 5.6 · 960 × 540
 
 ## Français
 
@@ -20,6 +20,25 @@ Créez un graphique 3D dans Unreal Editor et faites évoluer ses valeurs depuis 
 2. Activez **mm. AR Data Designer** et **Procedural Mesh Component**. Redémarrez. Placez **MMChart** dans un niveau éclairé. Placez la caméra du côté +X, orientée vers −X. Dans Détails, cochez **Démonstration** puis **Aperçu**.
 3. Choisissez colonnes, classement horizontal, courbe, camembert ou anneau. Le bouton Cylindres modifie la forme des colonnes et barres. Ajustez titre, unité, corps, palette, hauteur et espacement en fonction du cadre. Une matière personnalisée remplace la palette. Laissez de la place à droite pour la légende circulaire.
 4. Décochez Démonstration. Fournissez le fichier Saved/chart.tsv par une des deux méthodes ci-dessous. Cliquez sur Aperçu pour relire dans l’éditeur. Lancez Play pour les mises à jour automatiques. Fichier accepte un chemin absolu ou relatif au dossier Saved. Utilisez un fichier par série.
+
+### Régler le style dans Unreal
+
+Sélectionnez MMChart et ouvrez Détails → mm. Les distances sont en centimètres dans le repère local de l’acteur. Vu depuis +X, −Y va vers la droite et +Z vers le haut. Les listes suivent l’ordre des lignes, à partir de 0.
+
+| Groupe | Réglages |
+| --- | --- |
+| Design et Volumes | Espacement entre centres, largeur des barres, profondeur sur X, taille des points, épaisseur du trait et ombres. Largeur et profondeur à 0 conservent le calcul automatique. |
+| Disques et anneaux | Rayon intérieur relatif, angle initial et jour en degrés, écartement radial, résolution de 12 à 512 segments, marge et interligne de légende. Une profondeur par secteur positive remplace la profondeur commune. Le jour est limité pour conserver les petites parts. |
+| Textes | Nom, valeur, les deux ou rien. Positionnez le titre et les libellés séparément avec leurs décalages et rotations. Ajustez l’approche et la couleur du titre. Utilisez Décalages par ligne pour une correction ponctuelle. L’ancrage base, centre ou extrémité concerne les barres et la courbe. Sur les disques, le décalage déplace aussi la pastille de légende. |
+| Shaders | La matière par ligne prime sur la matière commune. Le trait et les textes peuvent recevoir leur propre matière. Choisissez une matière compatible Text Render pour les caractères. |
+
+**Matières personnalisées.** Pour teinter une matière, exposez un paramètre vectoriel Color ou indiquez son nom exact, puis activez Appliquer la palette aux matières. Ajoutez les paramètres scalaires et textures par nom, par exemple Roughness = 0,25 et Metallic = 0,8 si la matière les expose. Les paramètres absents restent sans effet. La matière de base fournie par le moteur expose Color. Les faces circulaires utilisent des UV plans, les tranches répètent la texture par segment. Une matière dédiée au trait ou au texte conserve ses propres paramètres.
+
+**Exemple.** Pour l’anneau illustré, réglez la taille à 120, le rayon intérieur à 0,68, l’angle à −24°, le jour à 3°, l’écartement à 9 et les profondeurs à 44, 30, 66 et 22. Dans Blueprint, appelez Appliquer le style après une série de modifications pour actualiser les données en mémoire sans attendre le prochain fichier.
+
+### Transférer un style depuis Designer
+
+Dans Designer.html, réglez Style du graphique et cliquez sur Exporter le style. Placez MMStyle.json dans le dossier Saved du projet. Activez Python Editor Script Plugin, sélectionnez les acteurs MMChart et exécutez ApplyStyle.py depuis le menu Python de l’éditeur. L’opération est annulable. Elle modifie les propriétés sélectionnées sans enregistrer le niveau. Le préréglage transfère le type, les couleurs et les champs visibles du panneau. L’aperçu 2D est indicatif. Les matières, décalages individuels et paramètres 3D avancés restent dans Unreal. L’import de style et la mise à jour des données sont indépendants.
 
 ### Panneau local
 
@@ -57,6 +76,25 @@ Create a 3D chart in Unreal Editor and update its values from a spreadsheet, fil
 2. Enable **mm. AR Data Designer** and **Procedural Mesh Component**. Restart. Place **MMChart** in a lit level. Position the camera on the +X side facing −X. In Details enable **Demo** and click **Preview**.
 3. Select columns, horizontal bars, line, pie or ring. Cylinders changes the shape of columns and bars. Adjust title, unit, text size, palette, height and spacing to fit the frame. A custom material overrides the palette. Leave room on the right for the circular chart legend.
 4. Disable Demo. Supply Saved/chart.tsv using one of the two methods below. Click Preview to reload in the editor. Start Play for automatic updates. File accepts an absolute path or a path relative to Saved. Use one file per series.
+
+### Styling in Unreal
+
+Select MMChart and open Details → mm. Distances are in centimetres in actor-local space. Viewed from +X, −Y points right and +Z points up. Arrays follow row order starting at 0.
+
+| Group | Controls |
+| --- | --- |
+| Design and Volumes | Centre spacing, bar width, X depth, marker size, stroke width and shadows. Set width and depth to 0 for automatic sizing. |
+| Radial | Relative inner radius, starting angle and gap in degrees, radial separation, 12 to 512 segments, legend margin and line spacing. Positive per-slice depth overrides shared depth. The gap is limited to preserve small slices. |
+| Text | Name, value, both or neither. Set title and label offsets and rotations separately. Adjust tracking and title colour. Use per-row offsets for individual corrections. Baseline, centre and tip anchors apply to bars and lines. For circular charts offsets move the legend swatch as well. |
+| Shaders | Per-row material takes precedence over the shared material. Lines and labels can use dedicated materials. Use a Text Render compatible material for lettering. |
+
+**Custom materials.** To tint a material expose a Color vector parameter or specify its exact name, then enable Tint custom materials. Add named scalar and texture parameters, for example Roughness = 0.25 and Metallic = 0.8 if exposed by the material. Missing parameters have no effect. The default engine material exposes Color. Circular faces use planar UVs and side walls repeat the texture per segment. Dedicated stroke and text materials keep their own parameters.
+
+**Example.** For the illustrated ring set size to 120, inner ratio to 0.68, angle to −24°, gap to 3°, explode to 9 and slice depths to 44, 30, 66 and 22. In Blueprint call Apply style after a batch of changes to refresh cached data without waiting for another file.
+
+### Transfer a style from Designer
+
+In Designer.html adjust Chart style and click Export style. Place MMStyle.json in the project’s Saved folder. Enable Python Editor Script Plugin, select MMChart actors and run ApplyStyle.py from the editor Python menu. The operation supports undo. It changes selected properties without saving the level. The preset transfers chart type, colours and the visible panel fields. The 2D preview is approximate. Materials, per-row offsets and advanced 3D settings remain in Unreal. Style import and data updates are independent.
 
 ### Local panel
 

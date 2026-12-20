@@ -16,6 +16,67 @@ try:
         assert len(chart.get_components_by_class(u.TextRenderComponent)) == 5
         mesh = chart.get_components_by_class(u.ProceduralMeshComponent)[0]
         assert mesh.get_num_sections() == (4 if name in ("PIE", "RING") else 0)
+    # Dimensions locales et style à données constantes / Local dimensions and style with unchanged data
+    chart.set_editor_property("style", style.BARS)
+    chart.set_editor_property("title", "STUDIO")
+    chart.set_editor_property("bar_width", 32)
+    chart.set_editor_property("extrusion", 68)
+    chart.set_editor_property("spacing", 90)
+    chart.set_editor_property("label_offset", u.Vector(5, 6, 7))
+    chart.set_editor_property("row_offsets", [u.Vector(0, 0, 10)])
+    chart.set_editor_property("title_offset", u.Vector(0, 0, 15))
+    chart.set_editor_property("title_size", 24)
+    chart.set_editor_property("cast_shadows", False)
+    chart.set_editor_property("tint_custom", True)
+    chart.set_editor_property("surface", u.load_asset("/Engine/BasicShapes/BasicShapeMaterial"))
+    chart.set_editor_property("scalars", {"Test": 0.6})
+    chart.apply_style()
+    parts = chart.get_components_by_class(u.StaticMeshComponent)
+    shown = [c for c in parts if c.is_visible()]
+    assert len(shown) == 4
+    for part in shown:
+        scale = part.get_editor_property("relative_scale3d")
+        assert abs(scale.x - 0.68) < 0.001 and abs(scale.y - 0.32) < 0.001
+        assert not part.get_editor_property("cast_shadow")
+        assert isinstance(part.get_material(0), u.MaterialInstanceDynamic)
+    labels = chart.get_components_by_class(u.TextRenderComponent)
+    def position(name):
+        return next(c for c in labels if str(c.get_editor_property("text")).startswith(name)).get_editor_property("relative_location")
+    assert abs(position("STUDIO").z - 230) < 0.01
+    assert abs(position("Paris").z - 202.6) < 0.01
+    assert abs(position("Paris").y - 141) < 0.01
+    mode = type(chart.get_editor_property("label_mode"))
+    chart.set_editor_property("label_mode", mode.HIDDEN)
+    chart.apply_style()
+    assert sum(c.is_visible() for c in labels) == 1
+    chart.set_editor_property("label_mode", mode.BOTH)
+    chart.set_editor_property("style", style.RING)
+    chart.set_editor_property("slice_depths", [82, 20, 42, 30])
+    chart.set_editor_property("explode", 9)
+    chart.set_editor_property("slice_gap", 5)
+    chart.set_editor_property("inner_ratio", 0.72)
+    chart.set_editor_property("legend_step", 27)
+    chart.apply_style()
+    assert mesh.get_num_sections() == 4
+    assert abs(position("Paris").z - position("Lyon").z - 37) < 0.01
+    u.log("MMAR_STYLE_OK")
+    import runpy
+    apply_preset = runpy.run_path(str(Path(__file__).with_name("ApplyStyle.py")))["apply_preset"]
+    preset = {"version":1,"style":"RING","palette":["#22d6c9","#658eff"],"extrusion":48,
+              "inner_ratio":0.7,"slice_gap":4,"label_z":9}
+    assert isinstance(chart, u.MMChart)
+    apply_preset([chart], preset)
+    assert chart.get_editor_property("extrusion") == 48
+    assert abs(chart.get_editor_property("inner_ratio") - 0.7) < 0.001
+    assert chart.get_editor_property("label_offset").z == 9
+    try:
+        apply_preset([chart], dict(preset, extrusion=-10))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError
+    assert chart.get_editor_property("extrusion") == 48
+    u.log("MMAR_PRESET_OK")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "chart.tsv"
         chart.set_editor_property("file_name", str(path))

@@ -16,12 +16,20 @@ svg{display:block;width:100%;background:radial-gradient(ellipse at 60% 90%,#1628
 svg text{font-family:system-ui;fill:white;font-weight:550;font-size:16px}footer{margin-top:16px;justify-content:space-between}
 #status{display:block;min-height:20px;color:var(--mint);margin-top:12px}#status.bad{color:#ff997c}
 @media(max-width:970px){main{grid-template-columns:1fr}section{grid-row:1}#rows{max-height:32vh}}
+details{border-top:1px solid var(--edge);margin-top:20px;padding-top:16px}
+summary{cursor:pointer;font-weight:650}#styleFields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+#styleFields label{font-size:12px;color:#bfccdb;min-width:0}#styleFields input{width:100%;margin-top:5px;font-size:14px}
+#swatches input{width:39px;height:34px;padding:2px;cursor:pointer}#preset{margin:12px 0}
+section{align-self:start;position:sticky;top:16px}@media(max-width:970px){section{position:static}}
 </style>
-<header><b>mm.</b><strong>AR Data Designer</strong><small>0.2</small><select class="push" id="lang" aria-label="Langue / Language"><option>FR</option><option>EN</option></select></header>
+<header><b>mm.</b><strong>AR Data Designer</strong><small>0.3</small><select class="push" id="lang" aria-label="Langue / Language"><option>FR</option><option>EN</option></select></header>
 <main><aside><div class="row"><h2 data-t="Données|Data"></h2><button class="push" id="open" data-t="Importer|Import"></button></div>
 <input hidden id="file" type="file" accept=".csv,.tsv,.json"><div id="rows"></div>
 <div class="row"><button id="add" data-t="+ Ligne|+ Row"></button><button id="sort" data-t="Trier ↓|Sort ↓"></button><button id="undo" data-t="Annuler|Undo"></button></div>
-<p><small data-t="CSV, TSV ou JSON · 64 lignes maximum. Les données restent sur ce poste.|CSV, TSV or JSON · Up to 64 rows. Data stays on this device."></small></p></aside>
+<p><small data-t="CSV, TSV ou JSON · 64 lignes maximum. Les données restent sur ce poste.|CSV, TSV or JSON · Up to 64 rows. Data stays on this device."></small></p><details open><summary data-t="Style du graphique|Chart style"></summary>
+<div id="styleFields"></div><div class="row" id="swatches"></div>
+<button id="preset" data-t="Exporter le style|Export style"></button>
+<small style="display:block" data-t="Placer MMStyle.json dans Saved puis exécuter ApplyStyle.py sur la sélection. Profondeur visible dans Unreal.|Place MMStyle.json in Saved and run ApplyStyle.py on the selection. Depth is visible in Unreal."></small></details></aside>
 <section><nav id="modes"></nav>
 <div class="row"><h2 data-t="Simulation 2D|2D preview"></h2><small id="count" class="push"></small><button id="play" data-t="▷ Rejouer|▷ Replay"></button></div>
 <svg viewBox="0 0 840 470" id="graph" role="img" aria-label="Graphique / Chart"></svg>
@@ -39,29 +47,64 @@ function remember(){historyStack.push(data.map(r=>r.slice()));if(historyStack.le
 function valid(d){return d.length>0&&d.length<=64&&d.every(([a,v])=>typeof a==='string'&&a.trim()&&!/[\x00-\x1f\x7f]/.test(a)&&['number','string'].includes(typeof v)&&String(v).trim()&&Math.abs(Number(v))<=1e12)}
 function el(tag,props={},text=''){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(props))e.setAttribute(k,v);e.textContent=text;$('graph').append(e);return e}
 function txt(x,y,s,anchor='middle',size=16){el('text',{x,y,'text-anchor':anchor,style:'font-size:'+size+'px'},s)}
+const ranges=[
+ ['spacing','Espacement|Spacing',100,1,1000,'012'],
+ ['bar_width','Largeur|Width',0,0,500,'01'],
+ ['extrusion','Extrusion|Depth',0,0,500,'0134'],
+ ['line_width','Épaisseur|Stroke',3.5,0.1,100,'2'],
+ ['point_size','Points|Markers',11.5,0.1,200,'2'],
+ ['inner_ratio','Rayon interne|Inner ratio',0.58,0.01,0.98,'4'],
+ ['start_angle','Angle (°)|Angle (°)',0,-360,360,'34'],
+ ['slice_gap','Jour (°)|Gap (°)',0,0,90,'34'],
+ ['explode','Écart radial|Explode',0,0,200,'34'],
+ ['legend_step','Interligne|Line spacing',0,0,300,'34'],
+ ['font_size','Corps|Text size',14,1,100,'01234'],
+ ['label_z','Décalage Z|Z offset',0,-500,500,'01234']];
+const num=id=>Number($(id).value);
+for(const [key,name,start,min,max,modes] of ranges){
+ const l=document.createElement('label'),caption=document.createElement('span'),input=document.createElement('input');
+ caption.dataset.t=name;l.dataset.modes=modes;
+ Object.assign(input,{id:key,type:'number',step:'any',min,max,value:start,required:true,oninput:draw});
+ l.append(caption,input);$('styleFields').append(l);
+}
+colors.forEach((value,i)=>{
+ const input=document.createElement('input');
+ Object.assign(input,{type:'color',value,oninput:()=>{colors[i]=input.value;draw();document.querySelectorAll('#rows i').forEach((e,j)=>e.style.background=colors[j%colors.length])}});
+ input.setAttribute('aria-label','Couleur / Color '+(i+1));$('swatches').append(input);
+});
+$('preset').onclick=()=>{
+ const preset={version:1,style:['BARS','HORIZONTAL','LINE','PIE','RING'][mode],palette:colors};
+ for(const [key,,,,,modes] of ranges)if(modes.includes(mode))preset[key]=num(key);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(preset,null,2)],{type:'application/json'}));a.download='MMStyle.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
 function draw(){
+ for(const label of $('styleFields').children)label.hidden=!label.dataset.modes.includes(mode);
+ $('preset').disabled=ranges.some(([key,,,,,modes])=>modes.includes(mode)&&!$(key).validity.valid);
+ if($('preset').disabled){$('save').disabled=true;return message('Réglage hors limites.|Setting out of range.',true)}
+ const ratio=(num('bar_width')||Math.min(50,num('spacing')*.52))/num('spacing'),dz=num('label_z'),fs=num('font_size')/14;
  $('graph').replaceChildren();message();$('count').textContent=data.length+' / 64';$('save').disabled=true;
  if(!valid(data))return message('Vérifier les noms et les valeurs.|Check names and values.',true);
  const values=data.map(r=>Number(Number(r[1]).toFixed(2))),peak=Math.max(...values.map(Math.abs))||1,sum=values.reduce((a,b)=>a+b,0),n=data.length;
  if(mode>=3&&(sum<=0||Math.min(...values)<0))return message('Total positif et valeurs non négatives requis.|Use non-negative values with a positive total.',true);
  $('save').disabled=false;
- const color=i=>colors[i%colors.length],mixed=Math.min(...values)<0,base=mixed?235:386,step=750/n,sz=Math.min(17,step/5);
+ const color=i=>colors[i%colors.length],mixed=Math.min(...values)<0,base=mixed?235:386,step=750/n,sz=Math.min(17*fs,step/5);
  if(mode<3){
  const side=mode===1,axis=mixed?417:180;
  el('line',side?{x1:axis,x2:axis,y1:30,y2:440,stroke:'#62768f'}:{x1:30,x2:810,y1:base,y2:base,stroke:'#62768f'});
  let prev;
  data.forEach(([a],i)=>{
- const v=values[i], x=45+step*(i+.5),h=v/peak*(mixed?156:302),y=base-h,c=color(i);
- if(side){const w=v/peak*(mixed?255:535),dy=398/n,cy=36+dy*(i+.5),f=Math.min(16,dy*.4);
- el('rect',{x:Math.min(axis,axis+w),y:cy-dy*.27,width:Math.abs(w),height:dy*.54,fill:c,rx:3});txt(20,cy+4,a.slice(0,14),'start',f);txt(axis+w+(v<0?-8:8),cy+4,v,v<0?'end':'start',f);return}
- if(mode===0)el('rect',{x:x-step*.24,y:Math.min(base,y),width:step*.48,height:Math.abs(h),fill:c,rx:4});
- else {if(prev)el('line',{x1:prev.x,y1:prev.y,x2:x,y2:y,stroke:'#91afe7','stroke-width':4});el('circle',{cx:x,cy:y,r:8,fill:c});prev={x,y}}
- txt(x,y+(v<0?24:-18),v,'middle',sz);txt(x,432,a.slice(0,Math.max(4,Math.floor(step/sz*1.5))),'middle',sz);
+ const v=values[i], x=420+step*(i-(n-1)/2)*Math.min(1,num("spacing")/100),h=v/peak*(mixed?156:302),y=base-h,c=color(i);
+ if(side){const w=v/peak*(mixed?255:535),dy=398/n,cy=36+dy*(i+.5),f=Math.min(16*fs,dy*.4);
+ el('rect',{x:Math.min(axis,axis+w),y:cy-dy*ratio/2,width:Math.abs(w),height:dy*ratio,fill:c,rx:3});txt(20,cy+4-dz,a.slice(0,14),'start',f);txt(axis+w+(v<0?-8:8),cy+4-dz,v,v<0?'end':'start',f);return}
+ if(mode===0)el('rect',{x:x-step*ratio*Math.min(1,num("spacing")/100)/2,y:Math.min(base,y),width:step*ratio*Math.min(1,num("spacing")/100),height:Math.abs(h),fill:c,rx:4});
+ else {if(prev)el('line',{x1:prev.x,y1:prev.y,x2:x,y2:y,stroke:'#91afe7','stroke-width':num('line_width')});el('circle',{cx:x,cy:y,r:num("point_size")*.6,fill:c});prev={x,y}}
+ txt(x,y-dz+(v<0?24:-18),v,'middle',sz);txt(x,432,a.slice(0,Math.max(4,Math.floor(step/sz*1.5))),'middle',sz);
  });
  }else{
- let offset=0;const r=mode===4?130:84;
- data.forEach(([a],i)=>{const share=values[i]/sum,len=2*Math.PI*r,dy=400/n,y=35+dy*(i+.5),f=Math.min(18,dy*.52);
- if(share)el('circle',{cx:235,cy:235,r,fill:'none',stroke:color(i),'stroke-width':mode===4?78:168,'stroke-dasharray':(share*len)+' '+len,'stroke-dashoffset':-offset*len,transform:'rotate(-90 235 235)'});
+ let offset=0;const r=mode===4?84*(1+num('inner_ratio')):84;
+ data.forEach(([a],i)=>{const share=values[i]/sum,len=2*Math.PI*r,dy=num("legend_step")||400/n,y=235+dy*(i-(n-1)/2)-dz,f=Math.min(18*fs,dy*.52);
+ const trim=Math.min(share*.9,num('slice_gap')/360),rot=num('start_angle')-90,mid=rot*Math.PI/180+(offset+share/2)*Math.PI*2;
+ if(share)el('circle',{cx:235,cy:235,r,fill:'none',stroke:color(i),'stroke-width':2*(168-r),'stroke-dasharray':((share-trim)*len)+' '+len,'stroke-dashoffset':-(offset+trim/2)*len,transform:'translate('+num('explode')*Math.cos(mid)+' '+num('explode')*Math.sin(mid)+') rotate('+rot+' 235 235)'});
  offset+=share;el('rect',{x:474,y:y-f*.6,width:f,height:f,fill:color(i),rx:3});txt(508,y+4,a.slice(0,17),'start',f);txt(805,y+4,(share*100).toFixed(1)+' %','end',f)});
  if(mode===4)txt(235,246,Number(sum.toFixed(2)),'middle',27);
  }

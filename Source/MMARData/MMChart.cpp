@@ -4,6 +4,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Engine/Texture.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -74,6 +75,25 @@ bool AMMChart::Refresh()
         Status = TEXT("Fichier indisponible / File unavailable");
         return false;
     }
+    return SetRows(Rows);
+}
+
+void AMMChart::ApplyStyle()
+{
+    if (!Last.Num()) { Refresh(); return; }
+    const FString PreviousStatus=Status;
+    const TArray<FString> Cached=Last;
+    bForce=true;
+    if (SetRows(Cached))
+    {
+        Progress=1;
+        Draw(1);
+        Status=PreviousStatus;
+    }
+}
+
+bool AMMChart::SetRows(const TArray<FString>& Rows)
+{
     Status = TEXT("Données invalides / Invalid data");
     if (Rows.Num()<1 || Rows.Num()>64) return false;
     TArray<float> Next;
@@ -94,7 +114,8 @@ bool AMMChart::Refresh()
         }
         Sum += Value;
         Next.Add(Value);
-        Names.Add(Name+TEXT("  ")+Number+Unit);
+        Names.Add(LabelMode==EMMLabel::NameOnly ? Name :
+            LabelMode==EMMLabel::ValueOnly ? Number+Unit : Name+TEXT("  ")+Number+Unit);
     }
     if (Radial && Sum<=0) return false;
     Status = bDemo ? TEXT("Démo / Demo") : TEXT("Données valides / Valid data");
@@ -106,8 +127,16 @@ bool AMMChart::Refresh()
     Slices->ClearAllMeshSections();
     if (!IsValid(Heading)) Heading=AddPart<UTextRenderComponent>(this);
     Heading->SetHorizontalAlignment(EHTA_Center);
-    Heading->SetWorldSize(FontSize*1.5f);
-    Heading->SetTextRenderColor(Ink);
+    auto ConfigureText=[this](UTextRenderComponent* Text, const FRotator& Rotation)
+    {
+        Text->SetRelativeRotation(Rotation);
+        Text->SetHorizSpacingAdjust(Tracking);
+        Text->SetTextMaterial(TextMaterial ? TextMaterial : GetDefault<UTextRenderComponent>()->GetMaterial(0));
+    };
+    ConfigureText(Heading,TitleRotation);
+    Heading->SetWorldSize(TitleSize>0 ? TitleSize : FontSize*1.5f);
+    Heading->SetTextRenderColor(bSeparateTitleColor ? TitleColor : Ink);
+    Slices->SetCastShadow(bCastShadows);
     Heading->SetText(FText::FromString(Title));
     if (Bars.Num() && !IsValid(Bars[0])) { Bars.Reset(); Links.Reset(); Labels.Reset(); }
     while (Bars.Num()<Rows.Num())
@@ -129,16 +158,24 @@ bool AMMChart::Refresh()
         if (!Values.IsValidIndex(I)) continue;
         Bars[I]->SetStaticMesh(bRound ? Cylinder : Cube);
         Links[I]->SetStaticMesh(Cube);
-        UMaterialInterface* Mat = Surface ? Surface : Base;
-        if (!Surface && Base && Palette.Num())
+        UMaterialInterface* Custom=Materials.IsValidIndex(I) && Materials[I] ? Materials[I] : Surface;
+        UMaterialInterface* Mat=Custom ? Custom : Base;
+        const bool Tint=(!Custom || bTintCustom) && Palette.Num() && !TintParameter.IsNone();
+        if (Mat && (Tint || Scalars.Num() || Textures.Num()))
         {
-            auto* Tint=UMaterialInstanceDynamic::Create(Base,this);
-            Tint->SetVectorParameterValue(TEXT("Color"),Palette[I%Palette.Num()]);
-            Mat=Tint;
+            auto* Instance=UMaterialInstanceDynamic::Create(Mat,this);
+            if (Tint) Instance->SetVectorParameterValue(TintParameter,Palette[I%Palette.Num()]);
+            for (const auto& Pair : Scalars) Instance->SetScalarParameterValue(Pair.Key,Pair.Value);
+            for (const auto& Pair : Textures)
+                if (Pair.Value) Instance->SetTextureParameterValue(Pair.Key,Pair.Value);
+            Mat=Instance;
         }
+        Bars[I]->SetCastShadow(bCastShadows);
+        Links[I]->SetCastShadow(bCastShadows);
         Bars[I]->SetMaterial(0,Mat);
-        Links[I]->SetMaterial(0,Mat);
+        Links[I]->SetMaterial(0,StrokeMaterial ? StrokeMaterial : Mat);
         Slices->SetMaterial(I,Mat);
+        ConfigureText(Labels[I],LabelRotation);
         Labels[I]->SetTextRenderColor(Ink);
         Labels[I]->SetHorizontalAlignment(Radial ? EHTA_Left : EHTA_Center);
         Labels[I]->SetWorldSize(FontSize);
@@ -152,21 +189,40 @@ bool AMMChart::Refresh()
 void AMMChart::Slice(int32 Index, float Start, float End)
 {
     if (End-Start<0.00001f) { Slices->ClearMeshSection(Index); return; }
+    const float Trim=FMath::Min(FMath::DegreesToRadians(FMath::Max(0.f,SliceGap))*0.5f,(End-Start)*0.45f);
+    Start+=Trim;
+    End-=Trim;
+    const float Depth=SliceDepths.IsValidIndex(Index) && SliceDepths[Index]>0 ?
+        SliceDepths[Index] : (Extrusion>0 ? Extrusion : Height*0.12f);
+    const float Middle=(Start+End)*0.5f;
+    const FVector Offset=FVector(0,-FMath::Sin(Middle),FMath::Cos(Middle))*Explode;
     TArray<FVector> P,N;
+    TArray<FVector2D> UV;
     TArray<int32> T;
     auto Quad=[&](FVector A,FVector B,FVector C,FVector D,FVector Normal)
     {
         int32 K=P.Num();
-        P.Add(A); P.Add(B); P.Add(C); P.Add(D);
+        const bool Cap=FMath::Abs(Normal.X)>0.99;
+        const float Diameter=FMath::Max(0.01f,2*Height);
+        for (const FVector& V : {A,B,C,D})
+        {
+            P.Add(V+Offset);
+            if (Cap) UV.Add(FVector2D(0.5-V.Y/Diameter,0.5-V.Z/Diameter));
+        }
+        if (!Cap)
+        {
+            UV.Add(FVector2D(0,0)); UV.Add(FVector2D(1,0));
+            UV.Add(FVector2D(1,1)); UV.Add(FVector2D(0,1));
+        }
         for (int32 J=0;J<4;++J) N.Add(Normal);
         if (FVector::DotProduct(FVector::CrossProduct(B-A,C-A),Normal)>0)
         { T.Add(K); T.Add(K+2); T.Add(K+1); T.Add(K); T.Add(K+3); T.Add(K+2); }
         else { T.Add(K); T.Add(K+1); T.Add(K+2); T.Add(K); T.Add(K+2); T.Add(K+3); }
     };
-    const float Inner=ActiveStyle==EMMStyle::Ring ? 0.58f : 0.f;
-    const FVector X=FVector::ForwardVector, D=X*Height*0.12;
+    const float Inner=ActiveStyle==EMMStyle::Ring ? FMath::Clamp(InnerRatio,0.f,0.98f) : 0.f;
+    const FVector X=FVector::ForwardVector, D=X*Depth;
     auto Ray=[](float A){return FVector(0,-FMath::Sin(A),FMath::Cos(A));};
-    const int32 Count=FMath::Max(1,FMath::CeilToInt((End-Start)*20));
+    const int32 Count=FMath::Max(1,FMath::CeilToInt((End-Start)*FMath::Clamp(CircleSegments,12,512)/(2.f*PI)));
     for (int32 J=0;J<Count;++J)
     {
         FVector A=Ray(FMath::Lerp(Start,End,float(J)/Count))*Height;
@@ -179,7 +235,7 @@ void AMMChart::Slice(int32 Index, float Start, float End)
         if (!J) Quad(A,E,E-D,A-D,FVector::CrossProduct(A,X).GetSafeNormal());
         if (J==Count-1) Quad(B,C,C-D,B-D,FVector::CrossProduct(X,B).GetSafeNormal());
     }
-    Slices->CreateMeshSection(Index,P,T,N,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
+    Slices->CreateMeshSection(Index,P,T,N,UV,TArray<FColor>(),TArray<FProcMeshTangent>(),false);
 }
 
 void AMMChart::Draw(float Alpha)
@@ -197,31 +253,36 @@ void AMMChart::Draw(float Alpha)
         Peak=FMath::Max(Peak,FMath::Abs(Current[I]));
         Sum+=FMath::Max(0.f,Current[I]);
     }
-    const float Width=FMath::Min(50.f,Spacing*0.52f);
+    const float Width=BarWidth>0 ? BarWidth : FMath::Min(50.f,Spacing*0.52f);
+    const float Depth=Extrusion>0 ? Extrusion : Width;
+    const float Step=LegendStep>0 ? LegendStep : FontSize*1.7f;
+    const float Gap=LegendGap>0 ? LegendGap : FontSize;
+    const bool WithText=LabelMode!=EMMLabel::Hidden;
     const bool Visible=Reveal>0.001f;
     Heading->SetVisibility(Visible && !Title.IsEmpty());
-    Heading->SetRelativeLocation(FVector(1,0,(Side ? Mid*Spacing+Width : Height)+FontSize*2.5f));
+    Heading->SetRelativeLocation(TitleOffset+FVector(1,0,(Side ? Mid*Spacing+Width : Height)+FontSize*2.5f));
     FVector Previous=FVector::ZeroVector;
-    float Angle=0;
+    float Angle=FMath::DegreesToRadians(StartAngle);
     for (int32 I=0;I<Values.Num();++I)
     {
         const float Position=(I-Mid)*Spacing;
         const float H=Peak>0 ? Height*Current[I]/Peak*Reveal : 0;
         auto* Bar=Bars[I];
         auto* Label=Labels[I];
-        Label->SetVisibility(Visible);
+        const FVector Offset=LabelOffset+(RowOffsets.IsValidIndex(I) ? RowOffsets[I] : FVector::ZeroVector);
+        Label->SetVisibility(Visible && WithText);
         Bar->SetVisibility(Visible && !Radial && (Line || FMath::Abs(H)>0.001f));
         Links[I]->SetVisibility(Visible && Line && I>0);
         if (Radial)
         {
             const float End=Angle+(Sum>0 ? 2*PI*Reveal*FMath::Max(0.f,Current[I])/Sum : 0);
             Slice(I,Angle,End);
-            Bar->SetVisibility(Visible);
+            Bar->SetVisibility(Visible && WithText);
             Bar->SetRelativeRotation(FRotator::ZeroRotator);
-            Bar->SetRelativeLocation(FVector(1,-Height-FontSize,(Mid-I)*FontSize*1.7f+FontSize*0.4f));
+            Bar->SetRelativeLocation(Offset+FVector(1,-Height-Explode-Gap,(Mid-I)*Step+FontSize*0.4f));
             Bar->SetRelativeScale3D(FVector(FontSize*0.006));
             Angle=End;
-            Label->SetRelativeLocation(FVector(1,-Height-FontSize*2,(Mid-I)*FontSize*1.7f));
+            Label->SetRelativeLocation(Offset+FVector(1,-Height-Explode-Gap-FontSize,(Mid-I)*Step));
             continue;
         }
         Bar->SetRelativeRotation(Side ? FRotator(0,0,90) : FRotator::ZeroRotator);
@@ -229,23 +290,31 @@ void AMMChart::Draw(float Alpha)
         {
             const FVector Point(0,-Position,H);
             Bar->SetRelativeLocation(Point);
-            Bar->SetRelativeScale3D(FVector(0.115*Reveal));
-            Label->SetRelativeLocation(Point+FVector(0,0,FontSize));
+            Bar->SetRelativeScale3D(FVector(PointSize*Reveal/100));
+            const float Z=LabelAnchor==EMMAnchor::Base ? 0.f : LabelAnchor==EMMAnchor::Center ? H/2 : H;
+            Label->SetRelativeLocation(Offset+FVector(0,-Position,Z+FontSize));
             if (I)
             {
                 const FVector Diff=Point-Previous;
                 Links[I]->SetRelativeLocation((Point+Previous)*0.5);
                 Links[I]->SetRelativeRotation(Diff.Rotation());
-                Links[I]->SetRelativeScale3D(FVector(Diff.Size()/100,0.035*Reveal,0.035*Reveal));
+                Links[I]->SetRelativeScale3D(FVector(Diff.Size()/100,LineWidth*Reveal/100,LineWidth*Reveal/100));
             }
             Previous=Point;
         }
         else
         {
             Bar->SetRelativeLocation(Side ? FVector(0,-H/2,-Position) : FVector(0,-Position,H/2));
-            Bar->SetRelativeScale3D(FVector(Width/100,Width/100,FMath::Abs(H)/100));
-            Label->SetRelativeLocation(Side ? FVector(0,-H/2,-Position+Width*0.6f) :
-                FVector(0,-Position,H+(H<0 ? -1.5f : 0.4f)*FontSize));
+            Bar->SetRelativeScale3D(FVector(Depth/100,Width/100,FMath::Abs(H)/100));
+            FVector Anchor=Side ? FVector(0,-H/2,-Position+Width*0.6f) :
+                FVector(0,-Position,H+(H<0 ? -1.5f : 0.4f)*FontSize);
+            if (LabelAnchor!=EMMAnchor::Auto)
+            {
+                const float Along=LabelAnchor==EMMAnchor::Base ? 0.f : LabelAnchor==EMMAnchor::Center ? H/2 : H;
+                Anchor=Side ? FVector(Depth/2+1,-Along,-Position-FontSize*0.4f) :
+                    FVector(Depth/2+1,-Position,Along-FontSize*0.4f);
+            }
+            Label->SetRelativeLocation(Offset+Anchor);
         }
     }
 }
