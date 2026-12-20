@@ -1,41 +1,85 @@
-# mm. AR Data Designer · 0.1 alpha
+# mm. AR Data Designer · 0.2.0 alpha
+
+[Français](#français) · [English](#english) · [ZIP Win64](https://github.com/MMazerin/AR-Data-Designer/releases/tag/v0.2.0-alpha)
+
+| Colonnes · Columns | Classement · Horizontal bars |
+| --- | --- |
+| ![Colonnes / Columns](BARS.png) | ![Classement / Horizontal bars](HORIZONTAL.png) |
+| **Courbe · Line** | **Anneau · Ring** |
+| ![Courbe / Line](LINE.png) | ![Anneau / Ring](RING.png) |
+
+[Camembert · Pie](PIE.png) · Unreal Engine 5.6 · 960 × 540
 
 ## Français
 
-Plugin source pour UE 5.0 à 5.9, cible UnrealEditor Win64. Un acteur MMChart affiche une série de 1 à 64 barres ou cylindres animés. Le zéro est commun, les valeurs négatives descendent et la plus grande amplitude détermine la hauteur. Chaque actualisation recalcule cette échelle. Garder les lignes dans le même ordre pour animer les mêmes catégories.
+Créez un graphique 3D dans Unreal Editor et faites évoluer ses valeurs depuis un tableur, un fichier, une API ou le panneau local Designer. Aucun compte en ligne requis pour utiliser le plugin.
 
-1. Copier MMARData.uplugin, Source et Config dans Plugins/MMARData du projet C++. Recompiler la cible Editor puis activer le plugin. Autre possibilité sur le poste de Marc, exécuter ./build.ps1 9 dans PowerShell pour UE 5.9 (0 à 9). La première ligne indique le dossier temporaire du paquet éditeur.
-2. Depuis le dépôt, lancer la commande ci-dessous avec Python 3.9+ en adaptant le chemin du projet. Arrêter par Ctrl+C. Le connecteur écrit un fichier local réservé, remplacé toutes les deux secondes si les données changent.
-3. Placer MMChart dans le niveau avec la caméra côté +X, orientée vers le centre. Régler la matière, la hauteur en cm, la vitesse, les cylindres et l’espacement. Lancer Play. Modifier et enregistrer demo.csv. L’acteur relit Saved/chart.tsv chaque seconde. Pour plusieurs séries, utiliser des sorties distinctes et modifier Fichier par acteur.
+### Première scène
 
-    python feed.py demo.csv "D:/MonProjet/Saved/chart.tsv"
+1. Fermez le projet. Décompressez l’archive de votre version UE dans son dossier Plugins. Vérifiez le chemin Plugins/MMARData/MMARData.uplugin. Pour une mise à niveau, conservez vos données et remplacez le dossier complet de l’ancienne version.
+2. Activez **mm. AR Data Designer** et **Procedural Mesh Component**. Redémarrez. Placez **MMChart** dans un niveau éclairé. Placez la caméra du côté +X, orientée vers −X. Dans Détails, cochez **Démonstration** puis **Aperçu**.
+3. Choisissez colonnes, classement horizontal, courbe, camembert ou anneau. Le bouton Cylindres modifie la forme des colonnes et barres. Ajustez titre, unité, corps, palette, hauteur et espacement en fonction du cadre. Une matière personnalisée remplace la palette. Laissez de la place à droite pour la légende circulaire.
+4. Décochez Démonstration. Fournissez le fichier Saved/chart.tsv par une des deux méthodes ci-dessous. Cliquez sur Aperçu pour relire dans l’éditeur. Lancez Play pour les mises à jour automatiques. Fichier accepte un chemin absolu ou relatif au dossier Saved. Utilisez un fichier par série.
 
-Remplacer demo.csv par un CSV UTF-8 (label,value ou label;value), un classeur .xlsx enregistré (sheet1.xml, en-têtes puis colonnes A et B, formules déjà calculées), un fichier JSON ou une URL GET JSON sans authentification. Exemple JSON [{"label":"Paris","value":72}]. Utiliser des sources fiables, des noms courts et des nombres arrondis à deux décimales. Une erreur conserve les dernières données sans alerte à l’écran. Tester avec python test_feed.py.
+### Panneau local
 
-Aperçu en mode Play uniquement. Pas de suivi caméra AR, de compositing ni de panneau dédié. Le test du connecteur ne valide ni le rendu ni un exécutable livré.
+![Édition des données dans Designer](designer.png)
+
+Ouvrez **Designer.html** directement dans Chrome ou Edge. Saisissez les chiffres ou importez un CSV, TSV ou JSON. Triez, vérifiez l’aperçu 2D et enregistrez chart.tsv dans Saved. Les sauvegardes suivantes ciblent le même fichier jusqu’au rechargement de la page. Si le navigateur télécharge le fichier, copiez-le dans Saved. Le panneau ne transmet que les noms et valeurs. Réglez le style dans Unreal. Ne lancez pas simultanément le connecteur sur la même sortie.
+
+### Connecteur Python 3.9 ou plus récent
+
+Depuis le dossier du plugin, lancez une commande à la fois. Ctrl+C arrête la boucle. Aucun module externe requis. Sous Windows, remplacez python feed.py par .\Connect.ps1 pour utiliser Python fourni avec Unreal. Définissez MMAR_ENGINE si le dossier Engine est hors des chemins usuels.
+
+    python feed.py demo.csv "D:/Projet/Saved/chart.tsv"
+    python feed.py scores.xlsx "D:/Projet/Saved/chart.tsv" --label Ville --value Score --sheet 1
+    python feed.py resultats.json "D:/Projet/Saved/chart.tsv" --root data.rows --label city --value stats.total --once
+    python feed.py https://example.org/data "D:/Projet/Saved/chart.tsv" --interval 5
+
+CSV UTF-8 séparé par virgules ou points-virgules, avec en-têtes label et value. JSON de type [{"label":"Paris","value":72}]. Pour Excel, enregistrez un .xlsx avec les en-têtes en première ligne et les résultats des formules déjà calculés. Par défaut, le connecteur prend les colonnes A et B si les en-têtes standard manquent. Le numéro de feuille correspond à sheetN.xml dans le classeur. Les options de correspondance concernent le connecteur.
+
+API GET JSON limitée à 4 Mo et cinq secondes par requête. Si MMAR_TOKEN existe dans l’environnement, le connecteur l’envoie comme jeton Bearer exclusivement en HTTPS, sans redirection. Utilisez uniquement des sources et des destinations de confiance. Le connecteur remplace le TSV de manière atomique, toutes les deux secondes par défaut, uniquement en cas de changement. Une erreur conserve les dernières données. Surveillez aussi la console du connecteur, car Unreal ne détecte pas une source amont interrompue tant que le TSV reste lisible.
+
+### Régie et limites
+
+- Une série de 1 à 64 lignes. Conservez l’ordre pour animer les mêmes catégories. Les graphiques circulaires exigent des valeurs positives ou nulles avec un total strictement positif. Les autres acceptent les négatifs. Maximum à zéro active l’échelle automatique. Un dépassement de l’échelle fixe est refusé.
+- Dans Blueprint, utilisez Take, Out, Refresh et Freeze. Freeze suspend la lecture automatique. Visible au départ règle l’entrée. Vitesse 4 donne une transition de 0,25 s, soit environ 6 images à 25 i/s. Les libellés prennent immédiatement la valeur cible.
+- L’aperçu en éditeur utilise des composants temporaires. Après réouverture d’une carte, cliquez sur Aperçu si nécessaire. Pour l’antenne, contrôlez les accents, les noms longs, le contraste et le cadrage avec votre caméra. Aucun suivi de caméra, détourage, compositing ou jeu empaqueté validé.
+- Les sources sont incluses. build.ps1 utilise E:/Epic Games et crée un paquet éditeur temporaire. Des plugins tiers du poste peuvent empêcher cette commande. Les ZIP publiés ont été produits avec des compilations isolées quand nécessaire. Testez le connecteur avec python test_feed.py. Le dépôt inclut test_ui.cjs (Playwright et Chrome) et smoke.py pour un hôte Unreal temporaire avec Python activé.
 
 ## English
 
-Source plugin targeting UE 5.0 through 5.9, Win64 UnrealEditor. One MMChart actor displays a series of 1–64 animated bars or cylinders. Negative values extend below a shared baseline and the largest magnitude determines the height. Each update recalculates this scale. Keep rows in the same order to animate the same categories.
+Create a 3D chart in Unreal Editor and update its values from a spreadsheet, file, API or the local Designer panel. No online account is required to use the plugin.
 
-1. Copy MMARData.uplugin, Source and Config into Plugins/MMARData in a C++ project. Rebuild the Editor target and enable the plugin. Alternatively on Marc’s workstation run ./build.ps1 9 in PowerShell for UE 5.9 (0 through 9). The first line shows the temporary editor package folder.
-2. From the repository run the command below with Python 3.9+ and adjust the project path. Stop with Ctrl+C. The connector replaces a dedicated local output file every two seconds if data changes.
-3. Place MMChart in the level with the camera on the +X side facing the centre. Set material, height in cm, speed, cylinders and spacing. Start Play. Edit and save demo.csv. The actor reads Saved/chart.tsv every second. For multiple series use separate outputs and set File per actor.
+### First scene
 
-    python feed.py demo.csv "D:/MyProject/Saved/chart.tsv"
+1. Close the project. Extract the archive matching your UE version into its Plugins folder. Check for Plugins/MMARData/MMARData.uplugin. When upgrading, preserve your data and replace the entire previous plugin folder.
+2. Enable **mm. AR Data Designer** and **Procedural Mesh Component**. Restart. Place **MMChart** in a lit level. Position the camera on the +X side facing −X. In Details enable **Demo** and click **Preview**.
+3. Select columns, horizontal bars, line, pie or ring. Cylinders changes the shape of columns and bars. Adjust title, unit, text size, palette, height and spacing to fit the frame. A custom material overrides the palette. Leave room on the right for the circular chart legend.
+4. Disable Demo. Supply Saved/chart.tsv using one of the two methods below. Click Preview to reload in the editor. Start Play for automatic updates. File accepts an absolute path or a path relative to Saved. Use one file per series.
 
-Replace demo.csv with UTF-8 CSV (label,value or label;value), a saved .xlsx workbook (sheet1.xml, headers then columns A and B, cached formula results), a JSON file or an unauthenticated JSON GET URL. Example JSON [{"label":"Paris","value":72}]. Use trusted sources, short names and numbers rounded to two decimals. Errors retain the previous data without an on-screen warning. Test with python test_feed.py.
+### Local panel
 
-Play mode preview only. No AR camera tracking, compositing or custom panel. Connector tests do not validate rendering or a packaged game.
+![Data editing in Designer](designer-en.png)
 
-## Archives Win64 / Win64 archives
+Open **Designer.html** directly in Chrome or Edge. Enter figures or import CSV, TSV or JSON. Sort, check the 2D preview and save chart.tsv in Saved. Subsequent saves target the same file until the page reloads. If the browser downloads the file, copy it into Saved. The panel sends only names and values. Set the style in Unreal. Do not run the connector against the same output simultaneously.
 
-**FR** — Décompresser le ZIP correspondant à la version du moteur dans Plugins du projet fermé. Le chemin doit être Plugins/MMARData/MMARData.uplugin. Ouvrir le projet et activer le plugin. Lancer feed.py depuis Plugins/MMARData. Les archives ciblent l’éditeur Epic Win64. Les versions 5.3 à 5.6 nécessitent ici une compilation isolée des plugins tiers. Le script build.ps1 suppose une installation standard sans conflits. Pour les anciens moteurs, Compat.h fournit la macro MSVC manquante pendant la compilation.
+### Python 3.9 or newer connector
 
-**EN** — Extract the matching engine ZIP into the closed project’s Plugins folder. Check for Plugins/MMARData/MMARData.uplugin. Open the project and enable the plugin. Run feed.py from Plugins/MMARData. Archives target the Epic Win64 editor. Versions 5.3 through 5.6 require builds isolated from third-party plugins on this workstation. The build.ps1 script assumes a standard installation without conflicts. For older engines Compat.h supplies the missing MSVC macro during compilation.
+Run one command at a time from the plugin directory. Ctrl+C stops the loop. No third-party modules required. On Windows replace python feed.py with .\Connect.ps1 to use the Unreal Python interpreter. Set MMAR_ENGINE for a custom Engine directory.
 
-## 0.1.0-alpha · Validation / Validation
+    python feed.py demo.csv "D:/Project/Saved/chart.tsv"
+    python feed.py scores.xlsx "D:/Project/Saved/chart.tsv" --label City --value Score --sheet 1
+    python feed.py results.json "D:/Project/Saved/chart.tsv" --root data.rows --label city --value stats.total --once
+    python feed.py https://example.org/data "D:/Project/Saved/chart.tsv" --interval 5
 
-**FR** — Dix archives Unreal Editor Win64, UE 5.0 à 5.9. Contrôle du contenu ZIP et de la version des modules, tests du connecteur avec les dix Python embarqués. Pour 5.1, compilation MSVC 14.36 directe avec les fichiers de réponse UnrealBuildTool, sans PCH et avec Modules/ModuleManager.h inclus de force. Chargement de MMChart confirmé par smoke.py sur 5.1 uniquement. Pour 5.2, MSVC 14.36 en environnement isolé. Ni rendu en scène ni jeu empaqueté validés.
+Use UTF-8 CSV with commas or semicolons and label and value headers. JSON example [{"label":"Paris","value":72}]. For Excel, save an .xlsx with a header row and cached formula results. By default the connector falls back to A and B if standard headers are missing. Sheet numbers refer to sheetN.xml inside the workbook. Field mapping options apply to the connector.
 
-**EN** — Ten Unreal Editor Win64 archives for UE 5.0 through 5.9. ZIP integrity and module version checks, connector tests with all ten bundled Python interpreters. For 5.1, direct MSVC 14.36 compilation using UnrealBuildTool response files without PCH and with Modules/ModuleManager.h force-included. MMChart loading confirmed by smoke.py on 5.1 only. For 5.2, isolated MSVC 14.36 build. Scene rendering and packaged games remain unverified.
+JSON GET requests are limited to 4 MB and a five-second network timeout. When MMAR_TOKEN is set in the environment, the connector sends it as a Bearer token over HTTPS only, without redirects. Use trusted sources and destinations. The connector replaces the TSV atomically every two seconds by default, only when data changes. Errors preserve the previous data. Monitor the connector console as Unreal cannot detect upstream failures while the TSV remains readable.
+
+### Live operation and limits
+
+- One series of 1–64 rows. Keep rows in order to animate the same categories. Circular charts require non-negative values with a positive total. Other charts accept negatives. Zero maximum enables automatic scaling. Values exceeding a fixed maximum are rejected.
+- Use Take, Out, Refresh and Freeze in Blueprint. Freeze suspends automatic polling. Start visible controls entry. Speed 4 gives a 0.25 s transition, about 6 frames at 25 fps. Labels immediately show the target value.
+- Editor preview uses temporary components. After reopening a map, click Preview if needed. Before going on air check accents, long labels, contrast and framing with your camera. Camera tracking, keying, compositing and packaged games have not been validated.
+- Source is included. build.ps1 expects E:/Epic Games and creates a temporary editor package. Third-party plugins may block this command. Published ZIPs were built in isolation where necessary. Test the connector with python test_feed.py. The repository includes test_ui.cjs (Playwright and Chrome) and smoke.py for a temporary Unreal host with Python enabled.

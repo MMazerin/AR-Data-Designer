@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mm. AR Data Designer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101319;color:#f2f5fc;font:15px system-ui,sans-serif;--mint:#59ebc2;--edge:#303640}
+header,footer,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:18px 4vw;border-bottom:1px solid var(--edge)}strong{font-size:19px;letter-spacing:-.7px}b{color:var(--mint);font-size:27px;letter-spacing:-2px}
+.push{margin-left:auto}main{max-width:1600px;margin:4vh auto;padding:0 4vw;display:grid;grid-template-columns:320px 1fr;gap:22px}
+aside,section{background:#191e26;border:1px solid var(--edge);border-radius:16px;padding:22px;min-width:0}
+small,footer,output{color:#a7b3c7;font-size:13px}h2{font-size:16px;margin:0}button,input,select{background:#222a35;color:inherit;border:1px solid #394251;border-radius:8px;padding:10px;font:inherit;min-width:0}
+button,select{cursor:pointer}button:hover,select:hover{border-color:var(--mint)}button:focus-visible,input:focus-visible{outline:2px solid var(--mint)}
+.primary{background:var(--mint);color:#08251d;font-weight:650}button:disabled{opacity:.45;cursor:default}
+#rows{margin:18px 0;max-height:48vh;overflow:auto}#rows div{display:grid;grid-template-columns:8px 1fr 84px 30px;align-items:center;gap:6px;margin:8px 0}
+#rows button{padding:7px 0;border:none;background:none}i{height:20px;border-radius:4px}input[type=number]{font-variant-numeric:tabular-nums}nav{margin-bottom:20px}nav button.active{background:#e2eee9;color:#10232b}
+svg{display:block;width:100%;background:radial-gradient(ellipse at 60% 90%,#162837,#090f18);border-radius:12px;margin:16px 0}
+svg text{font-family:system-ui;fill:white;font-weight:550;font-size:16px}footer{margin-top:16px;justify-content:space-between}
+#status{display:block;min-height:20px;color:var(--mint);margin-top:12px}#status.bad{color:#ff997c}
+@media(max-width:970px){main{grid-template-columns:1fr}section{grid-row:1}#rows{max-height:32vh}}
+</style>
+<header><b>mm.</b><strong>AR Data Designer</strong><small>0.2</small><select class="push" id="lang" aria-label="Langue / Language"><option>FR</option><option>EN</option></select></header>
+<main><aside><div class="row"><h2 data-t="Données|Data"></h2><button class="push" id="open" data-t="Importer|Import"></button></div>
+<input hidden id="file" type="file" accept=".csv,.tsv,.json"><div id="rows"></div>
+<div class="row"><button id="add" data-t="+ Ligne|+ Row"></button><button id="sort" data-t="Trier ↓|Sort ↓"></button><button id="undo" data-t="Annuler|Undo"></button></div>
+<p><small data-t="CSV, TSV ou JSON · 64 lignes maximum. Les données restent sur ce poste.|CSV, TSV or JSON · Up to 64 rows. Data stays on this device."></small></p></aside>
+<section><nav id="modes"></nav>
+<div class="row"><h2 data-t="Simulation 2D|2D preview"></h2><small id="count" class="push"></small><button id="play" data-t="▷ Rejouer|▷ Replay"></button></div>
+<svg viewBox="0 0 840 470" id="graph" role="img" aria-label="Graphique / Chart"></svg>
+<footer><span data-t="Choisir le même graphique dans MMChart.|Select the same chart in MMChart."></span><button id="save" class="primary" data-t="Enregistrer chart.tsv|Save chart.tsv"></button></footer>
+<output id="status" aria-live="polite"></output>
+<small data-t="Seuls les noms et valeurs sont transmis. Utiliser Saved/chart.tsv, connecteur arrêté.|Only names and values are sent. Use Saved/chart.tsv with the connector stopped."></small></section></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), names=['Colonnes|Columns','Classement|Horizontal','Courbe|Line','Camembert|Pie','Anneau|Ring'],
+colors=['#22d6c9','#658eff','#ff9957','#c688ff','#ffdb62'];
+let data=[['Paris',72],['Lyon',42],['Lille',61],['Nice',28]], mode=0, historyStack=[],handle=null;
+function t(s){return s.split('|')[$('lang').selectedIndex]}
+function message(s='',bad=false){$('status').textContent=s?t(s):'';$('status').className=bad?'bad':''}
+function remember(){historyStack.push(data.map(r=>r.slice()));if(historyStack.length>50)historyStack.shift();$('undo').disabled=false}
+function valid(d){return d.length>0&&d.length<=64&&d.every(([a,v])=>typeof a==='string'&&a.trim()&&!/[\x00-\x1f\x7f]/.test(a)&&['number','string'].includes(typeof v)&&String(v).trim()&&Math.abs(Number(v))<=1e12)}
+function el(tag,props={},text=''){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(props))e.setAttribute(k,v);e.textContent=text;$('graph').append(e);return e}
+function txt(x,y,s,anchor='middle',size=16){el('text',{x,y,'text-anchor':anchor,style:'font-size:'+size+'px'},s)}
+function draw(){
+ $('graph').replaceChildren();message();$('count').textContent=data.length+' / 64';$('save').disabled=true;
+ if(!valid(data))return message('Vérifier les noms et les valeurs.|Check names and values.',true);
+ const values=data.map(r=>Number(Number(r[1]).toFixed(2))),peak=Math.max(...values.map(Math.abs))||1,sum=values.reduce((a,b)=>a+b,0),n=data.length;
+ if(mode>=3&&(sum<=0||Math.min(...values)<0))return message('Total positif et valeurs non négatives requis.|Use non-negative values with a positive total.',true);
+ $('save').disabled=false;
+ const color=i=>colors[i%colors.length],mixed=Math.min(...values)<0,base=mixed?235:386,step=750/n,sz=Math.min(17,step/5);
+ if(mode<3){
+ const side=mode===1,axis=mixed?417:180;
+ el('line',side?{x1:axis,x2:axis,y1:30,y2:440,stroke:'#62768f'}:{x1:30,x2:810,y1:base,y2:base,stroke:'#62768f'});
+ let prev;
+ data.forEach(([a],i)=>{
+ const v=values[i], x=45+step*(i+.5),h=v/peak*(mixed?156:302),y=base-h,c=color(i);
+ if(side){const w=v/peak*(mixed?255:535),dy=398/n,cy=36+dy*(i+.5),f=Math.min(16,dy*.4);
+ el('rect',{x:Math.min(axis,axis+w),y:cy-dy*.27,width:Math.abs(w),height:dy*.54,fill:c,rx:3});txt(20,cy+4,a.slice(0,14),'start',f);txt(axis+w+(v<0?-8:8),cy+4,v,v<0?'end':'start',f);return}
+ if(mode===0)el('rect',{x:x-step*.24,y:Math.min(base,y),width:step*.48,height:Math.abs(h),fill:c,rx:4});
+ else {if(prev)el('line',{x1:prev.x,y1:prev.y,x2:x,y2:y,stroke:'#91afe7','stroke-width':4});el('circle',{cx:x,cy:y,r:8,fill:c});prev={x,y}}
+ txt(x,y+(v<0?24:-18),v,'middle',sz);txt(x,432,a.slice(0,Math.max(4,Math.floor(step/sz*1.5))),'middle',sz);
+ });
+ }else{
+ let offset=0;const r=mode===4?130:84;
+ data.forEach(([a],i)=>{const share=values[i]/sum,len=2*Math.PI*r,dy=400/n,y=35+dy*(i+.5),f=Math.min(18,dy*.52);
+ if(share)el('circle',{cx:235,cy:235,r,fill:'none',stroke:color(i),'stroke-width':mode===4?78:168,'stroke-dasharray':(share*len)+' '+len,'stroke-dashoffset':-offset*len,transform:'rotate(-90 235 235)'});
+ offset+=share;el('rect',{x:474,y:y-f*.6,width:f,height:f,fill:color(i),rx:3});txt(508,y+4,a.slice(0,17),'start',f);txt(805,y+4,(share*100).toFixed(1)+' %','end',f)});
+ if(mode===4)txt(235,246,Number(sum.toFixed(2)),'middle',27);
+ }
+}
+function render(){
+ document.documentElement.lang=$('lang').value.toLowerCase();document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+ $('modes').replaceChildren();names.forEach((s,i)=>{const b=document.createElement('button');b.textContent=t(s);b.className=i===mode?'active':'';b.onclick=()=>{mode=i;render()};$('modes').append(b)});
+ $('rows').replaceChildren();data.forEach((r,i)=>{
+ const div=document.createElement('div'),chip=document.createElement('i');chip.style.background=colors[i%colors.length];div.append(chip);
+ r.forEach((v,j)=>{const e=document.createElement('input');e.type=j?'number':'text';e.step='any';e.value=v;e.setAttribute('aria-label',t(j?'Valeur|Value':'Nom|Name')+' '+(i+1));e.onfocus=()=>{e.dataset.fresh='1'};e.oninput=()=>{if(e.dataset.fresh){remember();delete e.dataset.fresh}r[j]=e.value;draw()};div.append(e)});
+ const del=document.createElement('button');del.textContent='×';del.title=t('Supprimer|Remove');del.onclick=()=>{remember();data.splice(i,1);render()};div.append(del);$('rows').append(div)});
+ $('undo').disabled=!historyStack.length;$('add').disabled=data.length>=64;draw();
+}
+function parse(text,json){
+ if(json)return JSON.parse(text).map(row=>[row.label,row.value]);
+ text=text.replace(/^\uFEFF/,'').trimEnd();
+ const first=text.split(/\r?\n/)[0],sep=first.includes('\t')?'\t':first.includes(';')?';':',';
+ const rows=text.split(/\r?\n/).map(line=>{
+ let q=false,a='',cells=[];for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(q&&line[i+1]==='"'){a+='"';i++}else q=!q}
+ else if(c===sep&&!q){cells.push(a);a=''}else a+=c}
+ if(q)throw Error();cells.push(a);return cells});
+ const head=rows[0],x=head.indexOf('label'),y=head.indexOf('value');
+ if(x>=0&&y>=0)rows.shift();else if(sep!=='\t')throw Error();
+ return rows.map(a=>[a[x<0?0:x],a[y<0?1:y].replace(',','.')]);
+}
+$('lang').onchange=render;$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{try{const file=e.target.files[0],d=parse(await file.text(),/\.json$/i.test(file.name));if(!valid(d))throw Error();remember();data=d;render()}catch{message('Import impossible. Vérifier label et value.|Import failed. Check label and value.',true)}finally{e.target.value=''}};
+$('undo').onclick=()=>{data=historyStack.pop();render()};
+$('add').onclick=()=>{remember();data.push([t('Série|Series')+' '+(data.length+1),0]);render();$('rows').lastChild.querySelector('input').select()};
+$('sort').onclick=()=>{remember();data.sort((a,b)=>b[1]-a[1]);render()};
+$('play').onclick=()=>$('graph').animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],350);
+$('save').onclick=async()=>{const blob=new Blob(['\uFEFF'+data.map(([a,v])=>a.trim()+'\t'+Number(v).toFixed(2)+'\n').join('')],{type:'text/tab-separated-values'});
+ try{if(window.showSaveFilePicker){handle=handle||await showSaveFilePicker({suggestedName:'chart.tsv',types:[{description:'TSV',accept:{'text/tab-separated-values':['.tsv']}}]});if(!/\.tsv$/i.test(handle.name)){handle=null;throw Error()}
+ const w=await handle.createWritable();await w.write(blob);await w.close();message('Enregistré dans |Saved to ');$('status').append(handle.name)}
+ else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='chart.tsv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);message('Copier le TSV téléchargé dans Saved.|Copy the downloaded TSV to Saved.')}}catch{handle=null;message('Enregistrement annulé ou impossible.|Save cancelled or failed.',true)}};
+render();
+</script></html>

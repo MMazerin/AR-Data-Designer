@@ -1,4 +1,6 @@
 import json
+import os
+from unittest.mock import patch
 import tempfile
 import threading
 import zipfile
@@ -40,7 +42,33 @@ with tempfile.TemporaryDirectory() as d:
         </sheetData></worksheet>""")
     update(str(p / "a.xlsx"), out)
     assert out.read_text("utf-8-sig") == "Nice\t8.00\n"
-    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+    (p / "a.json").write_text(json.dumps({"result":{"rows":[{"city":"Évry","stats":{"count":12}}]}}), encoding="utf-8")
+    update(str(p / "a.json"), out, root="result.rows", label="city", value="stats.count")
+    assert out.read_text("utf-8-sig") == "Évry\t12.00\n"
+    stamp = out.stat().st_mtime_ns
+    update(str(p / "a.json"), out, root="result.rows", label="city", value="stats.count")
+    assert out.stat().st_mtime_ns == stamp
+    csv_file = p / "mapped.csv"
+    csv_file.write_text("points;ville\n4,5;Nîmes\n", encoding="utf-8")
+    update(str(csv_file), out, label="ville", value="points")
+    assert out.read_text("utf-8-sig") == "Nîmes\t4.50\n"
+    for bad in ["NaN","-Infinity","1e64","abc",""]:
+        csv_file.write_text("label;value\nX;" + bad, encoding="utf-8")
+        try:
+            update(str(csv_file), out)
+        except Exception:
+            pass
+        else:
+            raise AssertionError
+        assert out.read_text("utf-8-sig") == "Nîmes\t4.50\n"
+    with patch.dict(os.environ, {"MMAR_TOKEN":"dummy"}):
+        try:
+            update("http://127.0.0.1:1/", out)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError
+    with patch.dict(os.environ, {"MMAR_TOKEN":""}), HTTPServer(("127.0.0.1", 0), Handler) as server:
         threading.Thread(target=server.handle_request, daemon=True).start()
         update("http://127.0.0.1:%s/" % server.server_port, out)
         assert out.read_text("utf-8-sig") == expected

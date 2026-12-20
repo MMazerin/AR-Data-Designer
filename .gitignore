@@ -12,3 +12,8 @@ manual.ps1
 alt5.1.json
 package.py
 link.ps1
+localbuild.ps1
+v2clean*
+*.uba
+*.png
+local9.ps1

@@ -1,1 +1,1 @@
-{"FileVersion":3,"Version":1,"VersionName":"0.1.0","FriendlyName":"mm. AR Data Designer","Description":"Graphiques 3D animés / Animated 3D charts","Category":"Virtual Production","Modules":[{"Name":"MMARData","Type":"Runtime","LoadingPhase":"Default"}]}
+{"FileVersion":3,"Version":2,"VersionName":"0.2.0","FriendlyName":"mm. AR Data Designer","Description":"Graphiques 3D animés / Animated 3D charts","Category":"Virtual Production","Plugins":[{"Name":"ProceduralMeshComponent","Enabled":true}],"Modules":[{"Name":"MMARData","Type":"Runtime","LoadingPhase":"Default"}]}
