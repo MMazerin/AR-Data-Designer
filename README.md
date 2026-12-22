@@ -83,7 +83,7 @@ Dans Designer.html, réglez Style du graphique et cliquez sur Exporter le style.
 
 ### Panneau local
 
-![Édition des données dans Designer](designer.png)
+![Édition des données dans Designer](designer-en.png)
 
 Ouvrez **Designer.html** directement dans Chrome ou Edge. Saisissez les chiffres ou importez un CSV, TSV ou JSON. Triez, vérifiez l’aperçu 2D et enregistrez chart.tsv dans Saved. Les sauvegardes suivantes ciblent le même fichier jusqu’au rechargement de la page. Si le navigateur télécharge le fichier, copiez-le dans Saved. Le panneau ne transmet que les noms et valeurs. Réglez le style dans Unreal. Ne lancez pas simultanément le connecteur sur la même sortie.
 
